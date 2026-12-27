@@ -1,12 +1,6 @@
 export default async function handler(req, res) {
   const adminKey = req.headers["x-admin-key"] || "";
-  const slug = String(req.query.slug || "").trim();
-  const expectedSlug = String(process.env.PANEL_SLUG || "").trim();
   const expectedKey = String(process.env.ADMIN_KEY || "arslan_panel").trim();
-
-  if (!expectedSlug || slug !== expectedSlug) {
-    return res.status(404).json({ ok: false, error: "Not found" });
-  }
 
   if (adminKey !== expectedKey) {
     return res.status(401).json({ ok: false, error: "Unauthorized" });
@@ -50,8 +44,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
-    const current = await readAll();
-    const remaining = current.filter((item) => item.id !== id);
+    const remaining = (await readAll()).filter((item) => item.id !== id);
 
     await fetch(`${kvUrl}/del/pk_records`, {
       method: "POST",
