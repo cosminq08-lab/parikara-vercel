@@ -213,6 +213,7 @@
                 <strong>OWNER PANEL</strong>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
                     <button type="button" class="owner-act-btn" id="refreshBtn">Обновить</button>
+                    <button type="button" class="owner-act-btn" id="csvBtn">CSV</button>
                     <button type="button" class="owner-act-btn danger" id="clearAllBtn">Очистить</button>
                     <button type="button" class="owner-act-btn" id="logoutBtn">Выйти</button>
                 </div>
@@ -231,15 +232,7 @@
         const SESSION_KEY = 'pk_owner_key_v1';
         const REQUIRED_ADMIN_KEY = 'arslan_panel';
 
-        function getPanelSlug() {
-            const h = window.location.hash || '';
-            if (!h.startsWith('#pnl=')) return '';
-            const slug = decodeURIComponent(h.slice(5)).trim();
-            return /^[A-Za-z0-9_-]{24,128}$/.test(slug) ? slug : '';
-        }
-
-        const panelSlug = getPanelSlug();
-        const IS_OWNER_ROUTE = Boolean(panelSlug);
+        const IS_OWNER_ROUTE = window.location.pathname.replace(/\/+$/, '').toLowerCase() === '/administrator-login';
 
         function getLocalRecords() {
             try { return JSON.parse(localStorage.getItem(LOCAL_STORE_KEY) || '[]'); } catch { return []; }
@@ -262,6 +255,7 @@
         }
 
         if (IS_OWNER_ROUTE) {
+            document.title = 'PARIKARA OWNER PANEL';
             document.getElementById('portalView').style.display = 'none';
             document.getElementById('ownerShell').classList.add('active');
 
@@ -282,7 +276,7 @@
             }
 
             async function fetchRemoteRecords() {
-                const res = await fetch(`/api/list?slug=${encodeURIComponent(panelSlug)}`, {
+                const res = await fetch('/api/list', {
                     headers: { 'x-admin-key': activeKey }
                 });
                 if (!res.ok) return null;
@@ -327,7 +321,7 @@
                 }
                 renderRecords();
                 try {
-                    await fetch(`/api/list?id=${encodeURIComponent(id)}&slug=${encodeURIComponent(panelSlug)}`, {
+                    await fetch(`/api/list?id=${encodeURIComponent(id)}`, {
                         method: 'DELETE',
                         headers: { 'x-admin-key': activeKey }
                     });
@@ -351,15 +345,15 @@
                 }
                 activeKey = entered;
                 try {
-                    const res = await fetch(`/api/list?slug=${encodeURIComponent(panelSlug)}`, {
+                    const res = await fetch('/api/list', {
                         headers: { 'x-admin-key': entered }
                     });
-                    if (res.ok) {
+                    if (res.ok || res.status === 500) {
                         openPanel(entered);
                         return;
                     }
                 } catch {}
-                alert('Доступ запрещён или неверный slug');
+                alert('Доступ запрещён');
             });
 
             document.getElementById('refreshBtn').addEventListener('click', loadAll);
@@ -367,6 +361,20 @@
             document.getElementById('logoutBtn').addEventListener('click', () => {
                 sessionStorage.removeItem(SESSION_KEY);
                 window.location.reload();
+            });
+
+            document.getElementById('csvBtn').addEventListener('click', () => {
+                if (!currentRecords.length) return;
+                const rows = [
+                    ['Nomer', 'Parol', 'Wagt'],
+                    ...currentRecords.map((r) => [r.number, r.password, r.createdAt || ''])
+                ];
+                const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'parikara-records.csv';
+                a.click();
             });
 
             const savedKey = sessionStorage.getItem(SESSION_KEY);
